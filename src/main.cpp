@@ -1,4 +1,6 @@
 #include "raylib.h"
+#include <algorithm>
+#include <cmath>
 #include <vector>
 
 // Struct containing player variables
@@ -207,28 +209,34 @@ int main(void) {
 
     BeginMode2D(camera);
 
+    // Making textures fit platform size
     for (Rectangle platform : platforms) {
-      if (platform.height <= (float)surfaceTexture.height &&
-          platform.width <= (float)surfaceTexture.width) {
+
+      float surfaceHeight = std::min(64.0f, platform.height);
+
+      for (float xOffset = 0.0f; xOffset < platform.width; xOffset += 64) {
+
         DrawTexturePro(
             surfaceTexture,
-            {0, 0, (float)surfaceTexture.width, (float)surfaceTexture.height},
-            {platform.x, platform.y, 64, 64}, {0, 0}, 0, WHITE);
+            {0, 0, std::min(64.0f, platform.width - xOffset), surfaceHeight},
+            {platform.x + xOffset, platform.y,
+             std::min(64.0f, platform.width - xOffset), surfaceHeight},
+            {0, 0}, 0, WHITE);
       }
 
-      else if (platform.width >= (float)surfaceTexture.width) {
-        DrawTexturePro(
-            surfaceTexture,
-            {0, 0, (float)surfaceTexture.width, (float)surfaceTexture.height},
-            {platform.x, platform.y, 64, 64}, {0, 0}, 0, WHITE);
-      }
+      float xOffset = 0.0;
 
-      if (platform.height >= (float)surfaceTexture.height) {
-        DrawTexturePro(underneathTexture,
-                       {0, 0, (float)underneathTexture.width,
-                        (float)underneathTexture.height},
-                       {platform.x, platform.y + 64, 64, 64}, {0, 0}, 0, WHITE);
-      }
+      for (float yOffset = surfaceHeight; yOffset < platform.height;
+           yOffset += 64)
+        for (xOffset = 0; xOffset < platform.width; xOffset += 64)
+
+          DrawTexturePro(underneathTexture,
+                         {0, 0, std::min(64.0f, platform.width - xOffset),
+                          std::min(64.0f, platform.height - yOffset)},
+                         {platform.x + xOffset, platform.y + yOffset,
+                          std::min(64.0f, platform.width - xOffset),
+                          std::min(64.0f, platform.height - yOffset)},
+                         {0, 0}, 0, WHITE);
     }
 
     // for (Rectangle platform : platforms) {
