@@ -1,6 +1,5 @@
 #include "raylib.h"
 #include <algorithm>
-#include <cmath>
 #include <vector>
 
 // Struct containing player variables
@@ -48,12 +47,21 @@ int main(void) {
   Texture2D underneathTexture = LoadTextureFromImage(underneathTile);
   UnloadImage(underneathTile);
 
+  Image Background =
+      LoadImage("assets/textures/Planet_flergon_background_2.png");
+  Texture2D backgroundTexture = LoadTextureFromImage(Background);
+  UnloadImage(Background);
+
+  Image playerSprite = LoadImage("assets/textures/Bret_design_1.png");
+  Texture2D playerTexture = LoadTextureFromImage(playerSprite);
+  UnloadImage(playerSprite);
+
   Player player;
-  player.position = {100, 350};
+  player.position = {80, 320};
   player.velocity = {0, 0};
-  player.size = {50, 50};
+  player.size = {80, 80};
   player.isGrounded = false; // is false until player touches platform
-  player.spawnPoint = {100, 350};
+  player.spawnPoint = {80, 320};
 
   const float speed = 300.0f;
   const float jump = -600.0f;
@@ -181,29 +189,28 @@ int main(void) {
       player.velocity.y = 0;
     }
     // Camera target follows player. updated camera to work inside game loop
-    camera.target = (Vector2){400, player.position.y + 25};
+    camera.target = (Vector2){400, player.position.y + 40};
     camera.offset = (Vector2){400, 250};
     camera.rotation = 0;
     camera.zoom = 1;
 
     // Camera dead zone at spawn point. camera picks up player as they moce
     // right
-    if (player.position.x >= 375) {
-      camera.target.x = player.position.x + 25;
+    if (player.position.x >= 360) {
+      camera.target.x = player.position.x + 40;
     }
 
     // Camera stops in y direction so player falls to death off screen
     if (player.position.y >= 2000) {
-      camera.target.y = 1950;
+      camera.target.y = 1920;
     }
 
     // Draw
 
     BeginDrawing();
 
-    Color backgroundColor = {239, 179, 208, 255};
-
-    ClearBackground(backgroundColor);
+    DrawTexturePro(backgroundTexture, {0, 0, 800, 500},
+                   {0, 0, screenWidth, screenHeight}, {0, 0}, 0, WHITE);
 
     DrawText("Planet Flergon", 50, 30, 20, GRAY);
 
@@ -243,13 +250,19 @@ int main(void) {
     // DrawRectangleRec(platform, DARKGRAY);
     //}
 
-    DrawRectangleV(
-        player.position, player.size,
-        BLUE); // Draws Chaeacter as rectangle. need V at the end as
-               // we've put. also note the {50, 50}. Because we used one
-               // the vector Player position for the position on the
-               // screen, the characters size also needs to be one
-               // argument. the position in as the vector PlayerPosition
+    // DrawRectangleV(
+    // player.position, player.size,
+    // BLUE);// Draws Chaeacter as rectangle. need V at the end as
+    //  we've put. also note the {50, 50}. Because we used one
+    //  the vector Player position for the position on the
+    //  screen, the characters size also needs to be one
+    //  argument. the position in as the vector PlayerPosition
+    //
+
+    DrawTexturePro(playerTexture, {0, 0, 50, 50},
+                   {player.position.x, player.position.y, 80, 80}, {0, 0}, 0,
+                   WHITE);
+
     EndMode2D();
 
     EndDrawing();
@@ -257,6 +270,8 @@ int main(void) {
   // De-Initialization
   UnloadTexture(underneathTexture);
   UnloadTexture(surfaceTexture);
+  UnloadTexture(backgroundTexture);
+  UnloadTexture(playerTexture);
 
   CloseWindow();
 
