@@ -12,6 +12,13 @@ struct Player {
   Vector2 spawnPoint;
 };
 
+struct Bullet {
+  Vector2 position;
+  Vector2 velocity;
+  Vector2 size;
+  bool hasHit;
+};
+
 // Program main entry point
 int main(void) {
 
@@ -52,20 +59,25 @@ int main(void) {
   Texture2D backgroundTexture = LoadTextureFromImage(Background);
   UnloadImage(Background);
 
-  Image playerSprite = LoadImage("assets/textures/Bret_design_1.png");
+  Image playerSprite = LoadImage("assets/textures/Bret_design_1.2.png");
   Texture2D playerTexture = LoadTextureFromImage(playerSprite);
   UnloadImage(playerSprite);
 
   Player player;
   player.position = {80, 320};
   player.velocity = {0, 0};
-  player.size = {80, 80};
+  player.size = {94, 80};
   player.isGrounded = false; // is false until player touches platform
   player.spawnPoint = {80, 320};
 
-  const float speed = 300.0f;
-  const float jump = -600.0f;
-  const float gravity = 1000.0f;
+  std::vector<Bullet> bullets;
+
+  const float speed = 300.0;
+  const float jump = -600.0;
+  const float gravity = 1000.0;
+
+  const float bulletSpeed = 750.0;
+  const float fireRate = 0.3;
 
   SetTargetFPS(60); // Set game to run at 60 FPS
 
@@ -183,6 +195,27 @@ int main(void) {
       player.isGrounded = false;
     }
 
+    // Bullet firing
+
+    float fireTimer = fireTimer + deltaTime;
+
+    if (IsKeyDown(KEY_S) && fireTimer >= fireRate) {
+      Bullet bullet;
+      bullet.position = {player.position.x + 90, player.position.y + 29};
+      bullet.velocity = {bulletSpeed, 0};
+      bullet.size = {24, 4};
+      bullet.hasHit = false;
+
+      fireTimer = 0;
+
+      bullets.push_back(bullet);
+    }
+
+    for (Bullet &bullet : bullets) {
+      bullet.position.x = bullet.position.x + bullet.velocity.x * deltaTime;
+      bullet.position.y = bullet.position.y;
+    }
+
     // Respawn Condition
     if (player.position.y + player.size.y > 4000) {
       player.position = player.spawnPoint;
@@ -259,9 +292,14 @@ int main(void) {
     //  argument. the position in as the vector PlayerPosition
     //
 
-    DrawTexturePro(playerTexture, {0, 0, 50, 50},
-                   {player.position.x, player.position.y, 80, 80}, {0, 0}, 0,
+    DrawTexturePro(playerTexture, {0, 0, 64, 50},
+                   {player.position.x, player.position.y, 94, 80}, {0, 0}, 0,
                    WHITE);
+
+    for (Bullet &bullet : bullets) {
+      DrawRectangleV({bullet.position.x, bullet.position.y},
+                     {bullet.size.x, bullet.size.y}, BLUE);
+    }
 
     EndMode2D();
 
