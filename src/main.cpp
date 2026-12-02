@@ -19,6 +19,13 @@ struct Bullet {
   bool hasHit;
 };
 
+struct Enemy {
+  Vector2 position;
+  Vector2 size;
+  int health;
+  bool isAlive;
+};
+
 // Program main entry point
 int main(void) {
 
@@ -70,6 +77,10 @@ int main(void) {
   player.isGrounded = false; // is false until player touches platform
   player.spawnPoint = {80, 320};
 
+  std::vector<Enemy> enemies{{{350, 320}, {50, 80}, 100, true},
+                             {{450, 320}, {50, 80}, 100, true},
+                             {{550, 320}, {50, 80}, 100, true}};
+
   std::vector<Bullet> bullets;
 
   const float speed = 300.0;
@@ -77,7 +88,8 @@ int main(void) {
   const float gravity = 1000.0;
 
   const float bulletSpeed = 750.0;
-  const float fireRate = 0.3;
+  const float fireRate = 0.25;
+  float fireTimer = 0.0;
 
   SetTargetFPS(60); // Set game to run at 60 FPS
 
@@ -197,7 +209,7 @@ int main(void) {
 
     // Bullet firing
 
-    float fireTimer = fireTimer + deltaTime;
+    fireTimer += deltaTime;
 
     if (IsKeyDown(KEY_S) && fireTimer >= fireRate) {
       Bullet bullet;
@@ -211,10 +223,41 @@ int main(void) {
       bullets.push_back(bullet);
     }
 
+    // loops over all bullets and checks collision with platforms
     for (Bullet &bullet : bullets) {
       bullet.position.x = bullet.position.x + bullet.velocity.x * deltaTime;
-      bullet.position.y = bullet.position.y;
+      Rectangle bulletCollider = {bullet.position.x, bullet.position.y,
+                                  bullet.size.x, bullet.size.y};
+
+      for (Rectangle platform : platforms) {
+        if (CheckCollisionRecs(bulletCollider, platform)) {
+          bullet.hasHit = true;
+          break;
+        }
+      }
+
+      for (Enemy &enemy : enemies) {
+        Rectangle enemyCollider = {enemy.position.x, enemy.position.y,
+                                   enemy.size.x, enemy.size.y};
+        if (CheckCollisionRecs(bulletCollider, enemyCollider) &&
+            bullet.hasHit == false && enemy.isAlive == true) {
+          bullet.hasHit = true;
+          enemy.health -= 20;
+
+          if (enemy.health <= 0 && enemy.isAlive == true) {
+            enemy.isAlive = false;
+          }
+
+          break;
+        }
+      }
     }
+
+    // lambda function to pass through std::remove_if()
+
+    bullets.erase(std::remove_if(bullets.begin(), bullets.end(),
+                                 [](Bullet bullet) { return bullet.hasHit; }),
+                  bullets.end());
 
     // Respawn Condition
     if (player.position.y + player.size.y > 4000) {
@@ -297,8 +340,13 @@ int main(void) {
                    WHITE);
 
     for (Bullet &bullet : bullets) {
-      DrawRectangleV({bullet.position.x, bullet.position.y},
-                     {bullet.size.x, bullet.size.y}, BLUE);
+      DrawRectangleV(bullet.position, bullet.size, BLUE);
+    }
+
+    for (Enemy &enemy : enemies) {
+      if (enemy.isAlive == true) {
+        DrawRectangleV(enemy.position, enemy.size, RED);
+      }
     }
 
     EndMode2D();
