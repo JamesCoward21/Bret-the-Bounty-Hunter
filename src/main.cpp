@@ -2,6 +2,17 @@
 #include <algorithm>
 #include <vector>
 
+// enums for player state and direction. for sprite animations.
+enum PlayerState {
+  PLAYER_IDLE,
+  PLAYER_JUMPING,
+  PLAYER_SPLITS,
+};
+enum PlayerDirection {
+  FACING_LEFT,
+  FACING_RIGHT,
+};
+
 // Struct containing player variables
 struct Player {
   Vector2 position;
@@ -10,6 +21,8 @@ struct Player {
   Rectangle collider;
   bool isGrounded;
   Vector2 spawnPoint;
+  PlayerState state;
+  PlayerDirection direction;
 };
 
 struct Bullet {
@@ -66,7 +79,8 @@ int main(void) {
   Texture2D backgroundTexture = LoadTextureFromImage(Background);
   UnloadImage(Background);
 
-  Image playerSprite = LoadImage("assets/textures/Bret_design_1.2.png");
+  Image playerSprite =
+      LoadImage("assets/textures/Bret_character_sprite_sheet.png");
   Texture2D playerTexture = LoadTextureFromImage(playerSprite);
   UnloadImage(playerSprite);
 
@@ -76,6 +90,11 @@ int main(void) {
   player.size = {94, 80};
   player.isGrounded = false; // is false until player touches platform
   player.spawnPoint = {80, 320};
+  player.state = PLAYER_IDLE;
+  player.direction = FACING_RIGHT;
+
+  int frameIndex = 0;
+  float xCoordinateOfSpriteSheet = frameIndex * 64;
 
   std::vector<Enemy> enemies{{{350, 320}, {50, 80}, 100, true},
                              {{450, 320}, {50, 80}, 100, true},
@@ -111,10 +130,25 @@ int main(void) {
     float previousRightSideOfPlayer = player.position.x + player.size.x;
     float previousLeftSideOfPlayer = player.position.x;
 
-    if (IsKeyDown(KEY_RIGHT))
+    if (IsKeyDown(KEY_RIGHT) && player.state == PLAYER_SPLITS &&
+        player.direction == FACING_LEFT) {
+      player.direction = FACING_RIGHT;
+    }
+
+    if (IsKeyDown(KEY_LEFT) && player.state == PLAYER_SPLITS &&
+        player.direction == FACING_RIGHT) {
+      player.direction = FACING_LEFT;
+    }
+
+    if (IsKeyDown(KEY_RIGHT) && player.state != PLAYER_SPLITS) {
+      player.direction = FACING_RIGHT;
       player.position.x = player.position.x + deltaTime * speed;
-    if (IsKeyDown(KEY_LEFT))
+    }
+
+    if (IsKeyDown(KEY_LEFT) && player.state != PLAYER_SPLITS) {
+      player.direction = FACING_LEFT;
       player.position.x = player.position.x + deltaTime * -speed;
+    }
 
     // Bottom Edge of player for detection with platform
     if (player.position.x <= 0) { // sets left boundary
@@ -201,20 +235,54 @@ int main(void) {
       }
     }
 
+    // Idle
+    if (player.isGrounded == true) {
+      player.state = PLAYER_IDLE;
+    }
+
     // Jumping
     if (IsKeyPressed(KEY_SPACE) && player.isGrounded) {
+      player.state = PLAYER_JUMPING;
       player.velocity.y = jump;
       player.isGrounded = false;
+    }
+
+    // Splits
+    if (IsKeyDown(KEY_DOWN) && player.isGrounded) {
+      player.state = PLAYER_SPLITS;
+      player.velocity.y = 0;
+      player.velocity.x = 0;
+      player.position.x = player.position.x;
+      player.position.y = player.position.y;
+      player.isGrounded = true;
+    }
+
+    if (IsKeyReleased(KEY_DOWN)) {
+      player.state = PLAYER_IDLE;
     }
 
     // Bullet firing
 
     fireTimer += deltaTime;
 
-    if (IsKeyDown(KEY_S) && fireTimer >= fireRate) {
+    if (IsKeyDown(KEY_S) && fireTimer >= fireRate &&
+        player.direction == FACING_RIGHT) {
       Bullet bullet;
-      bullet.position = {player.position.x + 90, player.position.y + 29};
+      bullet.position = {player.position.x + 80, player.position.y + 27};
       bullet.velocity = {bulletSpeed, 0};
+      bullet.size = {24, 4};
+      bullet.hasHit = false;
+
+      fireTimer = 0;
+
+      bullets.push_back(bullet);
+    }
+
+    if (IsKeyDown(KEY_S) && fireTimer >= fireRate &&
+        player.direction == FACING_LEFT) {
+      Bullet bullet;
+      bullet.position = {player.position.x - 10, player.position.y + 27};
+      bullet.velocity = {-bulletSpeed, 0};
       bullet.size = {24, 4};
       bullet.hasHit = false;
 
@@ -281,6 +349,32 @@ int main(void) {
       camera.target.y = 1920;
     }
 
+    // Tells game what sprite to draw. ie what frame of sprite sheet to use
+    if (player.state == PLAYER_IDLE && player.direction == FACING_RIGHT) {
+      frameIndex = 0;
+      xCoordinateOfSpriteSheet = frameIndex * 64;
+    }
+    if (player.state == PLAYER_IDLE && player.direction == FACING_LEFT) {
+      frameIndex = 1;
+      xCoordinateOfSpriteSheet = frameIndex * 64;
+    }
+    if (player.state == PLAYER_JUMPING && player.direction == FACING_RIGHT) {
+      frameIndex = 2;
+      xCoordinateOfSpriteSheet = frameIndex * 64;
+    }
+    if (player.state == PLAYER_JUMPING && player.direction == FACING_LEFT) {
+      frameIndex = 3;
+      xCoordinateOfSpriteSheet = frameIndex * 64;
+    }
+    if (player.state == PLAYER_SPLITS && player.direction == FACING_RIGHT) {
+      frameIndex = 4;
+      xCoordinateOfSpriteSheet = frameIndex * 64;
+    }
+    if (player.state == PLAYER_SPLITS && player.direction == FACING_LEFT) {
+      frameIndex = 5;
+      xCoordinateOfSpriteSheet = frameIndex * 64;
+    }
+
     // Draw
 
     BeginDrawing();
@@ -335,7 +429,7 @@ int main(void) {
     //  argument. the position in as the vector PlayerPosition
     //
 
-    DrawTexturePro(playerTexture, {0, 0, 64, 50},
+    DrawTexturePro(playerTexture, {xCoordinateOfSpriteSheet, 0, 64, 50},
                    {player.position.x, player.position.y, 94, 80}, {0, 0}, 0,
                    WHITE);
 
