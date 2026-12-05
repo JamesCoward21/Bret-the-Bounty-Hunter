@@ -96,6 +96,12 @@ int main(void) {
   int frameIndex = 0;
   float xCoordinateOfSpriteSheet = frameIndex * 64;
 
+  std::vector<Rectangle> collider{{33, 0, 30, 80}, {31, 0, 34, 80},
+                                  {33, 0, 30, 80}, {31, 0, 34, 80},
+                                  {15, 0, 64, 66}, {15, 0, 81, 66}};
+
+  Rectangle playercollider = collider[frameIndex];
+
   std::vector<Enemy> enemies{{{350, 320}, {50, 80}, 100, true},
                              {{450, 320}, {50, 80}, 100, true},
                              {{550, 320}, {50, 80}, 100, true}};
@@ -127,8 +133,23 @@ int main(void) {
     // Player Movement
 
     float deltaTime = GetFrameTime(); // temporary variables outside struct
-    float previousRightSideOfPlayer = player.position.x + player.size.x;
-    float previousLeftSideOfPlayer = player.position.x;
+
+    playercollider.x = player.position.x + collider[frameIndex].x;
+    playercollider.y = player.position.y + collider[frameIndex].y;
+    playercollider.width = collider[frameIndex].width;
+    playercollider.height = collider[frameIndex].height;
+
+    float previousRightSideOfPlayer = playercollider.x + playercollider.width;
+    float previousLeftSideOfPlayer = playercollider.x;
+
+    float previousBottomOfPlayer = player.position.y + collider[frameIndex].y +
+                                   collider[frameIndex].height;
+    float previousTopOfPlayer = player.position.y + collider[frameIndex].y;
+
+    // Idle
+    if (player.isGrounded == true && player.state == PLAYER_JUMPING) {
+      player.state = PLAYER_IDLE;
+    }
 
     if (IsKeyDown(KEY_RIGHT) && player.state == PLAYER_SPLITS &&
         player.direction == FACING_LEFT) {
@@ -150,48 +171,131 @@ int main(void) {
       player.position.x = player.position.x + deltaTime * -speed;
     }
 
-    // Bottom Edge of player for detection with platform
-    if (player.position.x <= 0) { // sets left boundary
-      player.position.x = 0;
+    // Splits
+    if (IsKeyDown(KEY_DOWN) && player.isGrounded &&
+        player.state != PLAYER_SPLITS) {
+      player.state = PLAYER_SPLITS;
+      player.position.x = player.position.x;
+      player.position.y = player.position.y + 14;
+      player.isGrounded = true;
     }
 
-    // player collision detection
-    player.collider.x = player.position.x;
-    player.collider.y = player.position.y;
-    player.collider.width = player.size.x;
-    player.collider.height = player.size.y;
+    if (IsKeyDown(KEY_DOWN) && IsKeyDown(KEY_RIGHT) &&
+        player.isGrounded == false) {
+      player.state = PLAYER_SPLITS;
+      player.direction = FACING_RIGHT;
+      player.isGrounded = false;
+      player.position.x = player.position.x + speed * deltaTime;
+    }
+
+    if (IsKeyDown(KEY_DOWN) && IsKeyDown(KEY_LEFT) &&
+        player.isGrounded == false) {
+      player.state = PLAYER_SPLITS;
+      player.direction = FACING_LEFT;
+      player.position.x = player.position.x - speed * deltaTime;
+      player.isGrounded = false;
+    }
+
+    if (IsKeyDown(KEY_DOWN) && player.velocity.x == 0 &&
+        player.isGrounded == false) {
+      player.state = PLAYER_SPLITS;
+      player.isGrounded = false;
+    }
+
+    if (IsKeyReleased(KEY_DOWN) && player.state == PLAYER_SPLITS &&
+        player.isGrounded == true) {
+      player.state = PLAYER_IDLE;
+      player.position.y = player.position.y - 14;
+      player.isGrounded = true;
+    }
+
+    if (IsKeyReleased(KEY_DOWN) && player.isGrounded == false &&
+        player.state == PLAYER_SPLITS) {
+      player.state = PLAYER_IDLE;
+      player.position.y = player.position.y;
+    }
+
+    if (player.state == PLAYER_IDLE && player.direction == FACING_RIGHT) {
+      frameIndex = 0;
+      xCoordinateOfSpriteSheet = frameIndex * 64;
+      playercollider = collider[frameIndex];
+    }
+    if (player.state == PLAYER_IDLE && player.direction == FACING_LEFT) {
+      frameIndex = 1;
+      xCoordinateOfSpriteSheet = frameIndex * 64;
+      playercollider = collider[frameIndex];
+    }
+    if (player.state == PLAYER_JUMPING && player.direction == FACING_RIGHT) {
+      frameIndex = 2;
+      xCoordinateOfSpriteSheet = frameIndex * 64;
+      playercollider = collider[frameIndex];
+    }
+    if (player.state == PLAYER_JUMPING && player.direction == FACING_LEFT) {
+      frameIndex = 3;
+      xCoordinateOfSpriteSheet = frameIndex * 64;
+      playercollider = collider[frameIndex];
+    }
+    if (player.state == PLAYER_SPLITS && player.direction == FACING_RIGHT) {
+      frameIndex = 4;
+      xCoordinateOfSpriteSheet = frameIndex * 64;
+      playercollider = collider[frameIndex];
+    }
+    if (player.state == PLAYER_SPLITS && player.direction == FACING_LEFT) {
+      frameIndex = 5;
+      xCoordinateOfSpriteSheet = frameIndex * 64;
+      playercollider = collider[frameIndex];
+    }
+
+    playercollider.x = player.position.x + collider[frameIndex].x;
+    playercollider.y = player.position.y + collider[frameIndex].y;
+    playercollider.width = collider[frameIndex].width;
+    playercollider.height = collider[frameIndex].height;
+
+    playercollider.x = player.position.x + collider[frameIndex].x;
+    playercollider.y = player.position.y + collider[frameIndex].y;
+    playercollider.width = collider[frameIndex].width;
+    playercollider.height = collider[frameIndex].height;
+
+    float currentRightSideOfPlayer = playercollider.x + playercollider.width;
+    float currentLeftSideOfPlayer = playercollider.x;
+
+    // Bottom Edge of player for detection with platform
+    if (player.position.x + collider[frameIndex].x <= 0) { // sets left boundary
+      player.position.x = -collider[frameIndex].x;
+    }
 
     player.isGrounded = false; // player only grounded on platform
 
-    float currentRightSideOfPlayer = player.position.x + player.size.x;
-    float currentLeftSideOfPlayer = player.position.x;
-
     // Conditions for not passing through sides of platform
     for (Rectangle platform : platforms) {
-      if (CheckCollisionRecs(player.collider, platform)) {
+      if (CheckCollisionRecs(playercollider, platform)) {
         if (previousRightSideOfPlayer <= platform.x &&
             currentRightSideOfPlayer >= platform.x &&
-            player.position.y + player.size.y >= platform.y &&
-            player.position.y <= platform.y + platform.height &&
-            player.position.x >= 0) {
+            playercollider.y + playercollider.height >= platform.y &&
+            playercollider.y <= platform.y + platform.height &&
+            playercollider.x >= 0) {
 
-          player.position.x = platform.x - player.size.x;
+          player.position.x =
+              platform.x - collider[frameIndex].x - collider[frameIndex].width;
         }
       }
-      if (CheckCollisionRecs(player.collider, platform)) {
+      if (CheckCollisionRecs(playercollider, platform)) {
         if (previousLeftSideOfPlayer >= platform.x + platform.width &&
             currentLeftSideOfPlayer <= platform.x + platform.width &&
-            player.position.y + player.size.y >= platform.y &&
-            player.position.y <= platform.y + platform.height &&
+            playercollider.y + playercollider.height >= platform.y &&
+            playercollider.y <= platform.y + platform.height &&
             player.position.x >= 0) {
 
-          player.position.x = platform.x + platform.width;
+          playercollider.x = platform.x + platform.width;
+          player.position.x = playercollider.x - collider[frameIndex].x;
         }
       }
-    }
 
-    float previousBottomOfPlayer = player.position.y + player.size.y;
-    float previousTopOfPlayer = player.position.y;
+      playercollider.x = player.position.x + collider[frameIndex].x;
+      playercollider.y = player.position.y + collider[frameIndex].y;
+      playercollider.width = collider[frameIndex].width;
+      playercollider.height = collider[frameIndex].height;
+    }
 
     // Gravity
     player.velocity.y =
@@ -199,45 +303,42 @@ int main(void) {
         (deltaTime * gravity); // sets constant downward Velocity.
 
     player.position.y = player.position.y + (player.velocity.y * deltaTime);
+    playercollider.y = player.position.y + collider[frameIndex].y;
 
-    float currentBottomOfPlayer = player.position.y + player.size.y;
-    float currentTopOfPlayer = player.position.y;
-
-    player.collider.x = player.position.x;
-    player.collider.y = player.position.y;
-    player.collider.width = player.size.x;
-    player.collider.height = player.size.y;
+    float currentBottomOfPlayer = player.position.y + collider[frameIndex].y +
+                                  collider[frameIndex].height;
+    float currentTopOfPlayer = player.position.y + collider[frameIndex].y;
 
     // Conditions for not passing through top and bottom of platform
     for (Rectangle platform : platforms) {
-      if (CheckCollisionRecs(player.collider, platform)) {
+      if (CheckCollisionRecs(playercollider, platform)) {
         if (previousBottomOfPlayer <= platform.y &&
             currentBottomOfPlayer >= platform.y &&
-            player.position.x + player.size.x >= platform.x &&
-            player.position.x <= platform.x + platform.width &&
+            playercollider.x + playercollider.width >= platform.x &&
+            playercollider.x <= platform.x + platform.width &&
             player.velocity.y >= 0) {
           player.velocity.y = 0;
-          player.position.y = platform.y - player.size.y;
+          playercollider.y = platform.y - playercollider.height;
+          player.position.y =
+              platform.y - collider[frameIndex].y - collider[frameIndex].height;
           player.isGrounded = true;
         }
       }
-      if (CheckCollisionRecs(player.collider, platform)) {
+      if (CheckCollisionRecs(playercollider, platform)) {
         if (previousTopOfPlayer >= platform.y + platform.height &&
             currentTopOfPlayer <= platform.y + platform.height &&
-            player.position.x + player.size.x >= platform.x &&
-            player.position.x <= platform.x + platform.width &&
+            playercollider.x >= platform.x &&
+            playercollider.x <= platform.x + platform.width &&
+            playercollider.x + playercollider.width >= platform.x &&
             player.velocity.y <= 0) {
 
           player.velocity.y = 0;
-          player.position.y = platform.y + platform.height;
+          playercollider.y = platform.y + platform.height;
+          player.position.y =
+              platform.y + platform.height - collider[frameIndex].y;
           player.isGrounded = false;
         }
       }
-    }
-
-    // Idle
-    if (player.isGrounded == true) {
-      player.state = PLAYER_IDLE;
     }
 
     // Jumping
@@ -245,20 +346,6 @@ int main(void) {
       player.state = PLAYER_JUMPING;
       player.velocity.y = jump;
       player.isGrounded = false;
-    }
-
-    // Splits
-    if (IsKeyDown(KEY_DOWN) && player.isGrounded) {
-      player.state = PLAYER_SPLITS;
-      player.velocity.y = 0;
-      player.velocity.x = 0;
-      player.position.x = player.position.x;
-      player.position.y = player.position.y;
-      player.isGrounded = true;
-    }
-
-    if (IsKeyReleased(KEY_DOWN)) {
-      player.state = PLAYER_IDLE;
     }
 
     // Bullet firing
@@ -350,30 +437,6 @@ int main(void) {
     }
 
     // Tells game what sprite to draw. ie what frame of sprite sheet to use
-    if (player.state == PLAYER_IDLE && player.direction == FACING_RIGHT) {
-      frameIndex = 0;
-      xCoordinateOfSpriteSheet = frameIndex * 64;
-    }
-    if (player.state == PLAYER_IDLE && player.direction == FACING_LEFT) {
-      frameIndex = 1;
-      xCoordinateOfSpriteSheet = frameIndex * 64;
-    }
-    if (player.state == PLAYER_JUMPING && player.direction == FACING_RIGHT) {
-      frameIndex = 2;
-      xCoordinateOfSpriteSheet = frameIndex * 64;
-    }
-    if (player.state == PLAYER_JUMPING && player.direction == FACING_LEFT) {
-      frameIndex = 3;
-      xCoordinateOfSpriteSheet = frameIndex * 64;
-    }
-    if (player.state == PLAYER_SPLITS && player.direction == FACING_RIGHT) {
-      frameIndex = 4;
-      xCoordinateOfSpriteSheet = frameIndex * 64;
-    }
-    if (player.state == PLAYER_SPLITS && player.direction == FACING_LEFT) {
-      frameIndex = 5;
-      xCoordinateOfSpriteSheet = frameIndex * 64;
-    }
 
     // Draw
 
