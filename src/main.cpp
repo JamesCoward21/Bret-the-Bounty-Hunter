@@ -13,6 +13,15 @@ enum PlayerDirection {
   FACING_RIGHT,
 };
 
+enum EnemyState {
+  ENEMY_IDLE,
+};
+
+enum EnemyDirection {
+  ENEMY_FACING_RIGHT,
+  ENEMY_FACING_LEFT,
+};
+
 // Struct containing player variables
 struct Player {
   Vector2 position;
@@ -23,6 +32,7 @@ struct Player {
   Vector2 spawnPoint;
   PlayerState state;
   PlayerDirection direction;
+  int health;
 };
 
 struct Bullet {
@@ -35,8 +45,12 @@ struct Bullet {
 struct Enemy {
   Vector2 position;
   Vector2 size;
+  Vector2 velocity;
   int health;
   bool isAlive;
+  EnemyState state;
+  EnemyDirection direction;
+  bool hasDetectedPlayer;
 };
 
 // Program main entry point
@@ -84,6 +98,11 @@ int main(void) {
   Texture2D playerTexture = LoadTextureFromImage(playerSprite);
   UnloadImage(playerSprite);
 
+  Image flooberSprite =
+      LoadImage("assets/textures/Flergonian_floober_sprite_sheet.png");
+  Texture2D flooberTexture = LoadTextureFromImage(flooberSprite);
+  UnloadImage(flooberSprite);
+
   Player player;
   player.position = {80, 320};
   player.velocity = {0, 0};
@@ -92,19 +111,39 @@ int main(void) {
   player.spawnPoint = {80, 320};
   player.state = PLAYER_IDLE;
   player.direction = FACING_RIGHT;
+  player.health = 100;
 
-  int frameIndex = 0;
-  float xCoordinateOfSpriteSheet = frameIndex * 64;
+  float damageCooldown = 0.0;
+  float damageCooldownDuration = 1.0;
+
+  int PlayerframeIndex = 0;
+  float xCoordinateOfPlayerSpriteSheet = PlayerframeIndex * 64;
 
   std::vector<Rectangle> collider{{33, 0, 30, 80}, {31, 0, 34, 80},
                                   {33, 0, 30, 80}, {31, 0, 34, 80},
                                   {15, 0, 64, 66}, {15, 0, 81, 66}};
 
-  Rectangle playercollider = collider[frameIndex];
+  Rectangle playercollider = collider[PlayerframeIndex];
 
-  std::vector<Enemy> enemies{{{350, 320}, {50, 80}, 100, true},
-                             {{450, 320}, {50, 80}, 100, true},
-                             {{550, 320}, {50, 80}, 100, true}};
+  std::vector<Enemy> enemies{{{350, 306},
+                              {64, 64},
+                              {0, 0},
+                              100,
+                              true,
+                              ENEMY_IDLE,
+                              ENEMY_FACING_LEFT,
+                              false},
+                             {{450, 306},
+                              {64, 64},
+                              {0, 0},
+                              100,
+                              true,
+                              ENEMY_IDLE,
+                              ENEMY_FACING_LEFT,
+                              false}};
+
+  int EnemyframeIndex = 0;
+  float xCoordinateOfFlooberSpriteSheet = EnemyframeIndex * 64;
 
   std::vector<Bullet> bullets;
 
@@ -134,17 +173,26 @@ int main(void) {
 
     float deltaTime = GetFrameTime(); // temporary variables outside struct
 
-    playercollider.x = player.position.x + collider[frameIndex].x;
-    playercollider.y = player.position.y + collider[frameIndex].y;
-    playercollider.width = collider[frameIndex].width;
-    playercollider.height = collider[frameIndex].height;
+    if (damageCooldown > 0) {
+      damageCooldown -= deltaTime;
+      if (damageCooldown < 0) {
+        damageCooldown = 0;
+      };
+    }
+
+    playercollider.x = player.position.x + collider[PlayerframeIndex].x;
+    playercollider.y = player.position.y + collider[PlayerframeIndex].y;
+    playercollider.width = collider[PlayerframeIndex].width;
+    playercollider.height = collider[PlayerframeIndex].height;
 
     float previousRightSideOfPlayer = playercollider.x + playercollider.width;
     float previousLeftSideOfPlayer = playercollider.x;
 
-    float previousBottomOfPlayer = player.position.y + collider[frameIndex].y +
-                                   collider[frameIndex].height;
-    float previousTopOfPlayer = player.position.y + collider[frameIndex].y;
+    float previousBottomOfPlayer = player.position.y +
+                                   collider[PlayerframeIndex].y +
+                                   collider[PlayerframeIndex].height;
+    float previousTopOfPlayer =
+        player.position.y + collider[PlayerframeIndex].y;
 
     // Idle
     if (player.isGrounded == true && player.state == PLAYER_JUMPING) {
@@ -216,52 +264,53 @@ int main(void) {
     }
 
     if (player.state == PLAYER_IDLE && player.direction == FACING_RIGHT) {
-      frameIndex = 0;
-      xCoordinateOfSpriteSheet = frameIndex * 64;
-      playercollider = collider[frameIndex];
+      PlayerframeIndex = 0;
+      xCoordinateOfPlayerSpriteSheet = PlayerframeIndex * 64;
+      playercollider = collider[PlayerframeIndex];
     }
     if (player.state == PLAYER_IDLE && player.direction == FACING_LEFT) {
-      frameIndex = 1;
-      xCoordinateOfSpriteSheet = frameIndex * 64;
-      playercollider = collider[frameIndex];
+      PlayerframeIndex = 1;
+      xCoordinateOfPlayerSpriteSheet = PlayerframeIndex * 64;
+      playercollider = collider[PlayerframeIndex];
     }
     if (player.state == PLAYER_JUMPING && player.direction == FACING_RIGHT) {
-      frameIndex = 2;
-      xCoordinateOfSpriteSheet = frameIndex * 64;
-      playercollider = collider[frameIndex];
+      PlayerframeIndex = 2;
+      xCoordinateOfPlayerSpriteSheet = PlayerframeIndex * 64;
+      playercollider = collider[PlayerframeIndex];
     }
     if (player.state == PLAYER_JUMPING && player.direction == FACING_LEFT) {
-      frameIndex = 3;
-      xCoordinateOfSpriteSheet = frameIndex * 64;
-      playercollider = collider[frameIndex];
+      PlayerframeIndex = 3;
+      xCoordinateOfPlayerSpriteSheet = PlayerframeIndex * 64;
+      playercollider = collider[PlayerframeIndex];
     }
     if (player.state == PLAYER_SPLITS && player.direction == FACING_RIGHT) {
-      frameIndex = 4;
-      xCoordinateOfSpriteSheet = frameIndex * 64;
-      playercollider = collider[frameIndex];
+      PlayerframeIndex = 4;
+      xCoordinateOfPlayerSpriteSheet = PlayerframeIndex * 64;
+      playercollider = collider[PlayerframeIndex];
     }
     if (player.state == PLAYER_SPLITS && player.direction == FACING_LEFT) {
-      frameIndex = 5;
-      xCoordinateOfSpriteSheet = frameIndex * 64;
-      playercollider = collider[frameIndex];
+      PlayerframeIndex = 5;
+      xCoordinateOfPlayerSpriteSheet = PlayerframeIndex * 64;
+      playercollider = collider[PlayerframeIndex];
     }
 
-    playercollider.x = player.position.x + collider[frameIndex].x;
-    playercollider.y = player.position.y + collider[frameIndex].y;
-    playercollider.width = collider[frameIndex].width;
-    playercollider.height = collider[frameIndex].height;
+    playercollider.x = player.position.x + collider[PlayerframeIndex].x;
+    playercollider.y = player.position.y + collider[PlayerframeIndex].y;
+    playercollider.width = collider[PlayerframeIndex].width;
+    playercollider.height = collider[PlayerframeIndex].height;
 
-    playercollider.x = player.position.x + collider[frameIndex].x;
-    playercollider.y = player.position.y + collider[frameIndex].y;
-    playercollider.width = collider[frameIndex].width;
-    playercollider.height = collider[frameIndex].height;
+    playercollider.x = player.position.x + collider[PlayerframeIndex].x;
+    playercollider.y = player.position.y + collider[PlayerframeIndex].y;
+    playercollider.width = collider[PlayerframeIndex].width;
+    playercollider.height = collider[PlayerframeIndex].height;
 
     float currentRightSideOfPlayer = playercollider.x + playercollider.width;
     float currentLeftSideOfPlayer = playercollider.x;
 
     // Bottom Edge of player for detection with platform
-    if (player.position.x + collider[frameIndex].x <= 0) { // sets left boundary
-      player.position.x = -collider[frameIndex].x;
+    if (player.position.x + collider[PlayerframeIndex].x <=
+        0) { // sets left boundary
+      player.position.x = -collider[PlayerframeIndex].x;
     }
 
     player.isGrounded = false; // player only grounded on platform
@@ -275,8 +324,8 @@ int main(void) {
             playercollider.y <= platform.y + platform.height &&
             playercollider.x >= 0) {
 
-          player.position.x =
-              platform.x - collider[frameIndex].x - collider[frameIndex].width;
+          player.position.x = platform.x - collider[PlayerframeIndex].x -
+                              collider[PlayerframeIndex].width;
         }
       }
       if (CheckCollisionRecs(playercollider, platform)) {
@@ -287,14 +336,14 @@ int main(void) {
             player.position.x >= 0) {
 
           playercollider.x = platform.x + platform.width;
-          player.position.x = playercollider.x - collider[frameIndex].x;
+          player.position.x = playercollider.x - collider[PlayerframeIndex].x;
         }
       }
 
-      playercollider.x = player.position.x + collider[frameIndex].x;
-      playercollider.y = player.position.y + collider[frameIndex].y;
-      playercollider.width = collider[frameIndex].width;
-      playercollider.height = collider[frameIndex].height;
+      playercollider.x = player.position.x + collider[PlayerframeIndex].x;
+      playercollider.y = player.position.y + collider[PlayerframeIndex].y;
+      playercollider.width = collider[PlayerframeIndex].width;
+      playercollider.height = collider[PlayerframeIndex].height;
     }
 
     // Gravity
@@ -303,11 +352,12 @@ int main(void) {
         (deltaTime * gravity); // sets constant downward Velocity.
 
     player.position.y = player.position.y + (player.velocity.y * deltaTime);
-    playercollider.y = player.position.y + collider[frameIndex].y;
+    playercollider.y = player.position.y + collider[PlayerframeIndex].y;
 
-    float currentBottomOfPlayer = player.position.y + collider[frameIndex].y +
-                                  collider[frameIndex].height;
-    float currentTopOfPlayer = player.position.y + collider[frameIndex].y;
+    float currentBottomOfPlayer = player.position.y +
+                                  collider[PlayerframeIndex].y +
+                                  collider[PlayerframeIndex].height;
+    float currentTopOfPlayer = player.position.y + collider[PlayerframeIndex].y;
 
     // Conditions for not passing through top and bottom of platform
     for (Rectangle platform : platforms) {
@@ -319,8 +369,8 @@ int main(void) {
             player.velocity.y >= 0) {
           player.velocity.y = 0;
           playercollider.y = platform.y - playercollider.height;
-          player.position.y =
-              platform.y - collider[frameIndex].y - collider[frameIndex].height;
+          player.position.y = platform.y - collider[PlayerframeIndex].y -
+                              collider[PlayerframeIndex].height;
           player.isGrounded = true;
         }
       }
@@ -335,7 +385,7 @@ int main(void) {
           player.velocity.y = 0;
           playercollider.y = platform.y + platform.height;
           player.position.y =
-              platform.y + platform.height - collider[frameIndex].y;
+              platform.y + platform.height - collider[PlayerframeIndex].y;
           player.isGrounded = false;
         }
       }
@@ -398,23 +448,89 @@ int main(void) {
             bullet.hasHit == false && enemy.isAlive == true) {
           bullet.hasHit = true;
           enemy.health -= 20;
+          enemy.hasDetectedPlayer = true;
 
           if (enemy.health <= 0 && enemy.isAlive == true) {
             enemy.isAlive = false;
           }
-
-          break;
         }
       }
+
+      // lambda function to pass through std::remove_if()
+
+      bullets.erase(std::remove_if(bullets.begin(), bullets.end(),
+                                   [](Bullet bullet) { return bullet.hasHit; }),
+                    bullets.end());
     }
 
-    // lambda function to pass through std::remove_if()
+    // enemy movement and mechanics
 
-    bullets.erase(std::remove_if(bullets.begin(), bullets.end(),
-                                 [](Bullet bullet) { return bullet.hasHit; }),
-                  bullets.end());
+    for (Enemy &enemy : enemies) {
+      Rectangle enemyCollider = {enemy.position.x, enemy.position.y,
+                                 enemy.size.x, enemy.size.y};
 
-    // Respawn Condition
+      if (player.position.x < enemy.position.x) {
+        enemy.direction = ENEMY_FACING_LEFT;
+        EnemyframeIndex = 1;
+        xCoordinateOfFlooberSpriteSheet = EnemyframeIndex * 64;
+      }
+
+      if (player.position.x > enemy.position.x) {
+        enemy.direction = ENEMY_FACING_RIGHT;
+        EnemyframeIndex = 0;
+        xCoordinateOfFlooberSpriteSheet = EnemyframeIndex * 64;
+      }
+
+      if (player.position.x < enemy.position.x + 200 &&
+          player.position.x > enemy.position.x - 200 &&
+          enemy.hasDetectedPlayer == false) {
+        enemy.hasDetectedPlayer = true;
+      }
+
+      if (enemy.hasDetectedPlayer == true &&
+          enemy.direction == ENEMY_FACING_LEFT && enemy.isAlive == true) {
+        enemy.velocity.x = -speed / 4;
+        enemy.position.x = enemy.position.x + enemy.velocity.x * deltaTime;
+      }
+
+      if (enemy.hasDetectedPlayer == true &&
+          enemy.direction == ENEMY_FACING_RIGHT && enemy.isAlive == true) {
+        enemy.velocity.x = speed / 4;
+        enemy.position.x = enemy.position.x + enemy.velocity.x * deltaTime;
+      }
+
+      if (CheckCollisionRecs(enemyCollider, playercollider) &&
+          enemy.isAlive == true && damageCooldown == 0) {
+        player.health -= 25;
+        damageCooldown = damageCooldownDuration;
+
+        if (player.health <= 0) {
+          player.position = player.spawnPoint;
+          player.health = 100;
+        }
+
+        // player.position.x -= 75;
+      }
+
+      // for (Rectangle platform : platforms) {
+      //  if (enemy.position.x >= platform.x + platform.width &&
+      //    enemy.position.x <= platform.x) {
+      //  enemy.velocity.x = 0;
+      //}
+      //}
+
+      // if (enemy.direction == ENEMY_FACING_RIGHT) {
+      // frameIndex = 0;
+      // xCoordinateOfSpriteSheet = frameIndex * 64;
+      //}
+
+      // if (enemy.direction == ENEMY_FACING_LEFT) {
+      //  frameIndex = 1;
+      // xCoordinateOfSpriteSheet = frameIndex * 64;
+      // }
+    }
+
+    // falling Respawn Condition
     if (player.position.y + player.size.y > 4000) {
       player.position = player.spawnPoint;
       player.velocity.y = 0;
@@ -492,19 +608,27 @@ int main(void) {
     //  argument. the position in as the vector PlayerPosition
     //
 
-    DrawTexturePro(playerTexture, {xCoordinateOfSpriteSheet, 0, 64, 50},
+    DrawTexturePro(playerTexture, {xCoordinateOfPlayerSpriteSheet, 0, 64, 50},
                    {player.position.x, player.position.y, 94, 80}, {0, 0}, 0,
                    WHITE);
+
+    for (Enemy &enemy : enemies) {
+      if (enemy.isAlive == true) {
+        DrawTexturePro(
+            flooberTexture, {xCoordinateOfFlooberSpriteSheet, 0, 64, 64},
+            {enemy.position.x, enemy.position.y, 94, 94}, {0, 0}, 0, WHITE);
+      }
+    }
 
     for (Bullet &bullet : bullets) {
       DrawRectangleV(bullet.position, bullet.size, BLUE);
     }
 
-    for (Enemy &enemy : enemies) {
-      if (enemy.isAlive == true) {
-        DrawRectangleV(enemy.position, enemy.size, RED);
-      }
-    }
+    // for (Enemy &enemy : enemies) {
+    //  if (enemy.isAlive == true) {
+    // DrawRectangleV(enemy.position, enemy.size, RED);
+    // }
+    //}
 
     EndMode2D();
 
