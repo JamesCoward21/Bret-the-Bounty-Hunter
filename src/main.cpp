@@ -51,6 +51,7 @@ struct Enemy {
   EnemyState state;
   EnemyDirection direction;
   bool hasDetectedPlayer;
+  Vector2 edgeCheckPoint;
 };
 
 // Program main entry point
@@ -114,7 +115,11 @@ int main(void) {
   player.health = 100;
 
   float damageCooldown = 0.0;
-  float damageCooldownDuration = 1.0;
+  float damageCooldownDuration = 0.75; // time until player can be damaged again
+  float knockbackCooldown = 0.0;
+  float knockbackCooldownDuration =
+      0.4;                    // time until player can be knocked back again
+  float knockbackTimer = 0.0; // how long knockback movement lasts for
 
   int PlayerframeIndex = 0;
   float xCoordinateOfPlayerSpriteSheet = PlayerframeIndex * 64;
@@ -180,6 +185,20 @@ int main(void) {
       };
     }
 
+    if (knockbackCooldown > 0) {
+      knockbackCooldown -= deltaTime;
+      if (knockbackCooldown < 0) {
+        knockbackCooldown = 0;
+      };
+    }
+
+    if (knockbackTimer > 0) {
+      knockbackTimer -= deltaTime;
+      if (knockbackTimer < 0) {
+        knockbackTimer = 0;
+      };
+    }
+
     playercollider.x = player.position.x + collider[PlayerframeIndex].x;
     playercollider.y = player.position.y + collider[PlayerframeIndex].y;
     playercollider.width = collider[PlayerframeIndex].width;
@@ -200,23 +219,31 @@ int main(void) {
     }
 
     if (IsKeyDown(KEY_RIGHT) && player.state == PLAYER_SPLITS &&
-        player.direction == FACING_LEFT) {
+        player.direction == FACING_LEFT && knockbackTimer == 0) {
       player.direction = FACING_RIGHT;
     }
 
     if (IsKeyDown(KEY_LEFT) && player.state == PLAYER_SPLITS &&
-        player.direction == FACING_RIGHT) {
+        player.direction == FACING_RIGHT && knockbackTimer == 0) {
       player.direction = FACING_LEFT;
     }
 
-    if (IsKeyDown(KEY_RIGHT) && player.state != PLAYER_SPLITS) {
+    if (IsKeyDown(KEY_RIGHT) && player.state != PLAYER_SPLITS &&
+        knockbackTimer == 0) {
       player.direction = FACING_RIGHT;
-      player.position.x = player.position.x + deltaTime * speed;
+      player.velocity.x = speed;
+      player.position.x = player.position.x + deltaTime * player.velocity.x;
     }
 
-    if (IsKeyDown(KEY_LEFT) && player.state != PLAYER_SPLITS) {
+    if (IsKeyDown(KEY_LEFT) && player.state != PLAYER_SPLITS &&
+        knockbackTimer == 0) {
       player.direction = FACING_LEFT;
-      player.position.x = player.position.x + deltaTime * -speed;
+      player.velocity.x = -speed;
+      player.position.x = player.position.x + deltaTime * player.velocity.x;
+    }
+
+    if (knockbackTimer > 0) {
+      player.position.x = player.position.x + player.velocity.x * deltaTime;
     }
 
     // Splits
@@ -487,14 +514,33 @@ int main(void) {
         enemy.hasDetectedPlayer = true;
       }
 
+      if (enemy.direction == ENEMY_FACING_RIGHT) {
+        enemy.edgeCheckPoint = {enemy.position.x + enemy.size.x + 30,
+                                enemy.position.y + enemy.size.y + 35};
+      }
+      if (enemy.direction == ENEMY_FACING_LEFT) {
+        enemy.edgeCheckPoint = {enemy.position.x - 30,
+                                enemy.position.y + enemy.size.y + 35};
+      }
+
+      bool isPlatformAhead = false;
+
+      for (Rectangle platform : platforms) {
+        if (CheckCollisionPointRec(enemy.edgeCheckPoint, platform)) {
+          isPlatformAhead = true;
+        }
+      }
+
       if (enemy.hasDetectedPlayer == true &&
-          enemy.direction == ENEMY_FACING_LEFT && enemy.isAlive == true) {
+          enemy.direction == ENEMY_FACING_LEFT && enemy.isAlive == true &&
+          isPlatformAhead == true) {
         enemy.velocity.x = -speed / 4;
         enemy.position.x = enemy.position.x + enemy.velocity.x * deltaTime;
       }
 
       if (enemy.hasDetectedPlayer == true &&
-          enemy.direction == ENEMY_FACING_RIGHT && enemy.isAlive == true) {
+          enemy.direction == ENEMY_FACING_RIGHT && enemy.isAlive == true &&
+          isPlatformAhead == true) {
         enemy.velocity.x = speed / 4;
         enemy.position.x = enemy.position.x + enemy.velocity.x * deltaTime;
       }
@@ -509,25 +555,24 @@ int main(void) {
           player.health = 100;
         }
 
-        // player.position.x -= 75;
+        if (CheckCollisionRecs(enemyCollider, playercollider) &&
+            enemy.isAlive == true && knockbackCooldown == 0 &&
+            enemy.direction == ENEMY_FACING_LEFT) {
+          knockbackTimer = 0.6;
+          player.velocity.y = jump / 2;
+          player.velocity.x = -speed;
+          knockbackCooldown = knockbackCooldownDuration;
+        }
+
+        if (CheckCollisionRecs(enemyCollider, playercollider) &&
+            enemy.isAlive == true && knockbackCooldown == 0 &&
+            enemy.direction == ENEMY_FACING_RIGHT) {
+          knockbackTimer = 0.6;
+          player.velocity.y = jump / 2;
+          player.velocity.x = speed;
+          knockbackCooldown = knockbackCooldownDuration;
+        }
       }
-
-      // for (Rectangle platform : platforms) {
-      //  if (enemy.position.x >= platform.x + platform.width &&
-      //    enemy.position.x <= platform.x) {
-      //  enemy.velocity.x = 0;
-      //}
-      //}
-
-      // if (enemy.direction == ENEMY_FACING_RIGHT) {
-      // frameIndex = 0;
-      // xCoordinateOfSpriteSheet = frameIndex * 64;
-      //}
-
-      // if (enemy.direction == ENEMY_FACING_LEFT) {
-      //  frameIndex = 1;
-      // xCoordinateOfSpriteSheet = frameIndex * 64;
-      // }
     }
 
     // falling Respawn Condition
@@ -624,12 +669,6 @@ int main(void) {
       DrawRectangleV(bullet.position, bullet.size, BLUE);
     }
 
-    // for (Enemy &enemy : enemies) {
-    //  if (enemy.isAlive == true) {
-    // DrawRectangleV(enemy.position, enemy.size, RED);
-    // }
-    //}
-
     EndMode2D();
 
     EndDrawing();
@@ -639,6 +678,7 @@ int main(void) {
   UnloadTexture(surfaceTexture);
   UnloadTexture(backgroundTexture);
   UnloadTexture(playerTexture);
+  UnloadTexture(flooberTexture);
 
   CloseWindow();
 
