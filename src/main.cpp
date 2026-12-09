@@ -7,6 +7,7 @@ enum PlayerState {
   PLAYER_IDLE,
   PLAYER_JUMPING,
   PLAYER_SPLITS,
+  PLAYER_WALKING,
 };
 enum PlayerDirection {
   FACING_LEFT,
@@ -104,6 +105,12 @@ int main(void) {
   Texture2D flooberTexture = LoadTextureFromImage(flooberSprite);
   UnloadImage(flooberSprite);
 
+  Image bretWalkingAnimationSprites =
+      LoadImage("assets/textures/Bret_walking_animation_sprite_sheet.png");
+  Texture2D bretWalkingAnimationTextures =
+      LoadTextureFromImage(bretWalkingAnimationSprites);
+  UnloadImage(bretWalkingAnimationSprites);
+
   Player player;
   player.position = {80, 320};
   player.velocity = {0, 0};
@@ -123,6 +130,13 @@ int main(void) {
 
   int PlayerframeIndex = 0;
   float xCoordinateOfPlayerSpriteSheet = PlayerframeIndex * 64;
+
+  int PlayerWalkingframeIndex = 0;
+  float xCoordinateOfWalkingAnimationSpriteSheet =
+      PlayerWalkingframeIndex * 64.0;
+  float walkingAnimationFrameDuration = 0.05;
+  float walkingAnimationTimer =
+      walkingAnimationFrameDuration * PlayerWalkingframeIndex;
 
   std::vector<Rectangle> collider{{33, 0, 30, 80}, {31, 0, 34, 80},
                                   {33, 0, 30, 80}, {31, 0, 34, 80},
@@ -213,9 +227,29 @@ int main(void) {
     float previousTopOfPlayer =
         player.position.y + collider[PlayerframeIndex].y;
 
+    player.velocity.x = 0.0;
+
     // Idle
     if (player.isGrounded == true && player.state == PLAYER_JUMPING) {
       player.state = PLAYER_IDLE;
+    }
+    if (player.isGrounded == true && player.velocity.x == 0) {
+      player.state = PLAYER_IDLE;
+    }
+
+    if (player.isGrounded == false && player.state != PLAYER_SPLITS) {
+      player.state = PLAYER_JUMPING;
+    }
+
+    if (IsKeyDown(KEY_DOWN) && player.isGrounded == true) {
+      player.state = PLAYER_SPLITS;
+      player.position.y = player.position.y + 14;
+    }
+
+    if (IsKeyPressed(KEY_SPACE) && player.isGrounded) {
+      player.state = PLAYER_JUMPING;
+      player.velocity.y = jump;
+      player.isGrounded = false;
     }
 
     if (IsKeyDown(KEY_RIGHT) && player.state == PLAYER_SPLITS &&
@@ -231,18 +265,60 @@ int main(void) {
     if (IsKeyDown(KEY_RIGHT) && player.state != PLAYER_SPLITS &&
         knockbackTimer == 0) {
       player.direction = FACING_RIGHT;
+      player.state = PLAYER_WALKING;
       player.velocity.x = speed;
       player.position.x = player.position.x + deltaTime * player.velocity.x;
+      if (player.isGrounded == false) {
+        player.state = PLAYER_JUMPING;
+      }
+
+      if (player.isGrounded == true && player.state == PLAYER_SPLITS) {
+        player.velocity.x = 0;
+        player.position.y = player.position.y + 14;
+      }
     }
 
     if (IsKeyDown(KEY_LEFT) && player.state != PLAYER_SPLITS &&
         knockbackTimer == 0) {
       player.direction = FACING_LEFT;
+      player.state = PLAYER_WALKING;
       player.velocity.x = -speed;
       player.position.x = player.position.x + deltaTime * player.velocity.x;
+      if (player.isGrounded == false) {
+        player.state = PLAYER_JUMPING;
+      }
+
+      if (player.isGrounded == true && player.state == PLAYER_SPLITS) {
+        player.velocity.x = 0;
+        player.position.y = player.position.y + 14;
+      }
     }
 
-    if (knockbackTimer > 0) {
+    if (IsKeyReleased(KEY_RIGHT) && player.isGrounded == true &&
+        player.state != PLAYER_SPLITS && player.state != PLAYER_JUMPING &&
+        IsKeyDown(KEY_LEFT) == false) {
+      player.state = PLAYER_IDLE;
+      player.direction = FACING_RIGHT;
+      PlayerWalkingframeIndex = 0;
+      walkingAnimationTimer = 0.0;
+    }
+
+    if (IsKeyReleased(KEY_LEFT) && player.isGrounded == true &&
+        player.state != PLAYER_SPLITS && player.state != PLAYER_JUMPING &&
+        IsKeyDown(KEY_RIGHT) == false) {
+      player.state = PLAYER_IDLE;
+      player.direction = FACING_LEFT;
+      PlayerWalkingframeIndex = 0;
+      walkingAnimationTimer = 0.0;
+    }
+
+    if (knockbackTimer > 0 && player.direction == FACING_LEFT) {
+      player.velocity.x = speed;
+      player.position.x = player.position.x + player.velocity.x * deltaTime;
+    }
+
+    if (knockbackTimer > 0 && player.direction == FACING_RIGHT) {
+      player.velocity.x = -speed;
       player.position.x = player.position.x + player.velocity.x * deltaTime;
     }
 
@@ -319,6 +395,20 @@ int main(void) {
       PlayerframeIndex = 5;
       xCoordinateOfPlayerSpriteSheet = PlayerframeIndex * 64;
       playercollider = collider[PlayerframeIndex];
+    }
+    if (player.state == PLAYER_WALKING && player.isGrounded == true) {
+      walkingAnimationTimer += deltaTime;
+
+      if (walkingAnimationTimer >= walkingAnimationFrameDuration) {
+        PlayerWalkingframeIndex += 1;
+        walkingAnimationTimer = 0;
+      }
+
+      if (PlayerWalkingframeIndex >= 6) {
+        PlayerWalkingframeIndex = 0;
+      }
+
+      xCoordinateOfWalkingAnimationSpriteSheet = PlayerWalkingframeIndex * 64;
     }
 
     playercollider.x = player.position.x + collider[PlayerframeIndex].x;
@@ -419,11 +509,6 @@ int main(void) {
     }
 
     // Jumping
-    if (IsKeyPressed(KEY_SPACE) && player.isGrounded) {
-      player.state = PLAYER_JUMPING;
-      player.velocity.y = jump;
-      player.isGrounded = false;
-    }
 
     // Bullet firing
 
@@ -482,13 +567,13 @@ int main(void) {
           }
         }
       }
-
-      // lambda function to pass through std::remove_if()
-
-      bullets.erase(std::remove_if(bullets.begin(), bullets.end(),
-                                   [](Bullet bullet) { return bullet.hasHit; }),
-                    bullets.end());
     }
+
+    // lambda function to pass through std::remove_if()
+
+    bullets.erase(std::remove_if(bullets.begin(), bullets.end(),
+                                 [](Bullet bullet) { return bullet.hasHit; }),
+                  bullets.end());
 
     // enemy movement and mechanics
 
@@ -579,6 +664,7 @@ int main(void) {
     if (player.position.y + player.size.y > 4000) {
       player.position = player.spawnPoint;
       player.velocity.y = 0;
+      player.direction = FACING_RIGHT;
     }
     // Camera target follows player. updated camera to work inside game loop
     camera.target = (Vector2){400, player.position.y + 40};
@@ -612,7 +698,6 @@ int main(void) {
 
     // Making textures fit platform size
     for (Rectangle platform : platforms) {
-
       float surfaceHeight = std::min(64.0f, platform.height);
 
       for (float xOffset = 0.0f; xOffset < platform.width; xOffset += 64) {
@@ -652,10 +737,25 @@ int main(void) {
     //  screen, the characters size also needs to be one
     //  argument. the position in as the vector PlayerPosition
     //
+    if (player.state != PLAYER_WALKING) {
+      DrawTexturePro(playerTexture, {xCoordinateOfPlayerSpriteSheet, 0, 64, 50},
+                     {player.position.x, player.position.y, 94, 80}, {0, 0}, 0,
+                     WHITE);
+    }
 
-    DrawTexturePro(playerTexture, {xCoordinateOfPlayerSpriteSheet, 0, 64, 50},
-                   {player.position.x, player.position.y, 94, 80}, {0, 0}, 0,
-                   WHITE);
+    if (player.state == PLAYER_WALKING && player.direction == FACING_RIGHT) {
+      DrawTexturePro(bretWalkingAnimationTextures,
+                     {xCoordinateOfWalkingAnimationSpriteSheet, 0, 64, 50},
+                     {player.position.x, player.position.y, 94, 80}, {0, 0}, 0,
+                     WHITE);
+    }
+
+    if (player.state == PLAYER_WALKING && player.direction == FACING_LEFT) {
+      DrawTexturePro(bretWalkingAnimationTextures,
+                     {xCoordinateOfWalkingAnimationSpriteSheet, 50, 64, 50},
+                     {player.position.x, player.position.y, 94, 80}, {0, 0}, 0,
+                     WHITE);
+    }
 
     for (Enemy &enemy : enemies) {
       if (enemy.isAlive == true) {
@@ -679,6 +779,7 @@ int main(void) {
   UnloadTexture(backgroundTexture);
   UnloadTexture(playerTexture);
   UnloadTexture(flooberTexture);
+  UnloadTexture(bretWalkingAnimationTextures);
 
   CloseWindow();
 
