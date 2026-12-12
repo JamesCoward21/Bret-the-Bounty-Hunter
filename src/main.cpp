@@ -12,10 +12,14 @@ enum PlayerState {
 enum PlayerDirection {
   FACING_LEFT,
   FACING_RIGHT,
+  KNOCKBACK_LEFT,
+  KNOCKBACK_RIGHT,
 };
 
 enum EnemyState {
   ENEMY_IDLE,
+  ENEMY_WALKING,
+  ENEMY_ATTACKING,
 };
 
 enum EnemyDirection {
@@ -34,6 +38,7 @@ struct Player {
   PlayerState state;
   PlayerDirection direction;
   int health;
+  PlayerDirection knockbackDirection;
 };
 
 struct Bullet {
@@ -52,7 +57,12 @@ struct Enemy {
   EnemyState state;
   EnemyDirection direction;
   bool hasDetectedPlayer;
-  Vector2 edgeCheckPoint;
+  int EnemyWalkingframeIndex;
+  float flooberWalkingAnimationTimer;
+  int EnemyAttackingframeIndex;
+  float flooberAttackingAnimationTimer;
+  float flooberAttackCooldown;
+  float flooberAttackCooldownDuration;
 };
 
 // Program main entry point
@@ -111,6 +121,18 @@ int main(void) {
       LoadTextureFromImage(bretWalkingAnimationSprites);
   UnloadImage(bretWalkingAnimationSprites);
 
+  Image flooberWalkingAnimationSprites =
+      LoadImage("assets/textures/floober_walking_animation_sprite_sheet.png");
+  Texture2D flooberWalkingAnimationTextures =
+      LoadTextureFromImage(flooberWalkingAnimationSprites);
+  UnloadImage(flooberWalkingAnimationSprites);
+
+  Image flooberAttackingAnimationSprites =
+      LoadImage("assets/textures/floober_attacking_animation_sprite_sheet.png");
+  Texture2D flooberAttackingAnimationTextures =
+      LoadTextureFromImage(flooberAttackingAnimationSprites);
+  UnloadImage(flooberAttackingAnimationSprites);
+
   Player player;
   player.position = {80, 320};
   player.velocity = {0, 0};
@@ -120,6 +142,7 @@ int main(void) {
   player.state = PLAYER_IDLE;
   player.direction = FACING_RIGHT;
   player.health = 100;
+  player.knockbackDirection = KNOCKBACK_LEFT;
 
   float damageCooldown = 0.0;
   float damageCooldownDuration = 0.75; // time until player can be damaged again
@@ -151,7 +174,13 @@ int main(void) {
                               true,
                               ENEMY_IDLE,
                               ENEMY_FACING_LEFT,
-                              false},
+                              false,
+                              0,
+                              0,
+                              0,
+                              0,
+                              0,
+                              0.4},
                              {{450, 306},
                               {64, 64},
                               {0, 0},
@@ -159,10 +188,30 @@ int main(void) {
                               true,
                               ENEMY_IDLE,
                               ENEMY_FACING_LEFT,
-                              false}};
+                              false,
+                              0,
+                              0,
+                              0,
+                              0,
+                              0,
+                              0.4}};
 
   int EnemyframeIndex = 0;
   float xCoordinateOfFlooberSpriteSheet = EnemyframeIndex * 64;
+
+  int EnemyWalkingframeIndex = 0;
+  float xCoordinateOfFlooberWalkingAnimationSpriteSheet =
+      EnemyWalkingframeIndex * 64;
+  float flooberWalkingAnimationFrameDuration = 0.1;
+  float flooberWalkingAnimationTimer =
+      flooberWalkingAnimationFrameDuration * EnemyWalkingframeIndex;
+
+  int EnemyAttackingframeIndex = 0;
+  float xCoordinateOfFlooberAttackingSpriteSheet =
+      EnemyAttackingframeIndex * 96;
+  float flooberAttackingAnimationFrameDuration = 0.25;
+  float flooberAttackingAnimationTimer =
+      flooberAttackingAnimationFrameDuration * EnemyAttackingframeIndex;
 
   std::vector<Bullet> bullets;
 
@@ -312,12 +361,12 @@ int main(void) {
       walkingAnimationTimer = 0.0;
     }
 
-    if (knockbackTimer > 0 && player.direction == FACING_LEFT) {
+    if (knockbackTimer > 0 && player.knockbackDirection == KNOCKBACK_RIGHT) {
       player.velocity.x = speed;
       player.position.x = player.position.x + player.velocity.x * deltaTime;
     }
 
-    if (knockbackTimer > 0 && player.direction == FACING_RIGHT) {
+    if (knockbackTimer > 0 && player.knockbackDirection == KNOCKBACK_LEFT) {
       player.velocity.x = -speed;
       player.position.x = player.position.x + player.velocity.x * deltaTime;
     }
@@ -554,6 +603,7 @@ int main(void) {
       }
 
       for (Enemy &enemy : enemies) {
+
         Rectangle enemyCollider = {enemy.position.x, enemy.position.y,
                                    enemy.size.x, enemy.size.y};
         if (CheckCollisionRecs(bulletCollider, enemyCollider) &&
@@ -561,6 +611,7 @@ int main(void) {
           bullet.hasHit = true;
           enemy.health -= 20;
           enemy.hasDetectedPlayer = true;
+          enemy.state = ENEMY_WALKING;
 
           if (enemy.health <= 0 && enemy.isAlive == true) {
             enemy.isAlive = false;
@@ -578,8 +629,55 @@ int main(void) {
     // enemy movement and mechanics
 
     for (Enemy &enemy : enemies) {
+
+      if (enemy.flooberAttackCooldown > 0) {
+        enemy.flooberAttackCooldown -= deltaTime;
+        if (enemy.flooberAttackCooldown < 0) {
+          enemy.flooberAttackCooldown = 0;
+        };
+      }
+
+      if (enemy.state == ENEMY_WALKING && enemy.state != ENEMY_ATTACKING) {
+        enemy.flooberWalkingAnimationTimer += deltaTime;
+
+        if (enemy.flooberWalkingAnimationTimer >=
+            flooberWalkingAnimationFrameDuration) {
+          enemy.EnemyWalkingframeIndex += 1;
+          enemy.flooberWalkingAnimationTimer = 0;
+        }
+
+        if (enemy.EnemyWalkingframeIndex >= 4) {
+          enemy.EnemyWalkingframeIndex = 0;
+        }
+
+        xCoordinateOfFlooberWalkingAnimationSpriteSheet =
+            enemy.EnemyWalkingframeIndex * 64;
+      }
+
+      if (enemy.state == ENEMY_ATTACKING && enemy.state != ENEMY_WALKING) {
+        enemy.flooberAttackingAnimationTimer += deltaTime;
+
+        if (enemy.flooberAttackingAnimationTimer >=
+            flooberAttackingAnimationFrameDuration) {
+          enemy.EnemyAttackingframeIndex += 1;
+          enemy.flooberAttackingAnimationTimer = 0;
+        }
+
+        if (enemy.EnemyAttackingframeIndex >= 4) {
+          enemy.EnemyAttackingframeIndex = 0;
+          enemy.flooberAttackingAnimationTimer = 0;
+          enemy.state = ENEMY_WALKING;
+        }
+
+        xCoordinateOfFlooberAttackingSpriteSheet =
+            enemy.EnemyAttackingframeIndex * 96;
+      }
+
       Rectangle enemyCollider = {enemy.position.x, enemy.position.y,
                                  enemy.size.x, enemy.size.y};
+      Rectangle enemyAttackCollider = {enemy.position.x - 30, enemy.position.y,
+                                       enemy.size.x + 94, enemy.size.y};
+      Vector2 edgeCheckPoint;
 
       if (player.position.x < enemy.position.x) {
         enemy.direction = ENEMY_FACING_LEFT;
@@ -593,41 +691,59 @@ int main(void) {
         xCoordinateOfFlooberSpriteSheet = EnemyframeIndex * 64;
       }
 
-      if (player.position.x < enemy.position.x + 200 &&
+      if (player.position.x < enemy.position.x + 264 &&
           player.position.x > enemy.position.x - 200 &&
           enemy.hasDetectedPlayer == false) {
         enemy.hasDetectedPlayer = true;
+        enemy.state = ENEMY_WALKING;
       }
 
       if (enemy.direction == ENEMY_FACING_RIGHT) {
-        enemy.edgeCheckPoint = {enemy.position.x + enemy.size.x + 30,
-                                enemy.position.y + enemy.size.y + 35};
+        edgeCheckPoint = {enemy.position.x + enemy.size.x + 30,
+                          enemy.position.y + enemy.size.y + 35};
       }
       if (enemy.direction == ENEMY_FACING_LEFT) {
-        enemy.edgeCheckPoint = {enemy.position.x - 30,
-                                enemy.position.y + enemy.size.y + 35};
+        edgeCheckPoint = {enemy.position.x - 30,
+                          enemy.position.y + enemy.size.y + 35};
       }
 
       bool isPlatformAhead = false;
 
       for (Rectangle platform : platforms) {
-        if (CheckCollisionPointRec(enemy.edgeCheckPoint, platform)) {
+        if (CheckCollisionPointRec(edgeCheckPoint, platform)) {
           isPlatformAhead = true;
         }
       }
 
       if (enemy.hasDetectedPlayer == true &&
           enemy.direction == ENEMY_FACING_LEFT && enemy.isAlive == true &&
-          isPlatformAhead == true) {
+          isPlatformAhead == true && enemy.state != ENEMY_ATTACKING) {
+        enemy.state = ENEMY_WALKING;
         enemy.velocity.x = -speed / 4;
         enemy.position.x = enemy.position.x + enemy.velocity.x * deltaTime;
       }
 
       if (enemy.hasDetectedPlayer == true &&
           enemy.direction == ENEMY_FACING_RIGHT && enemy.isAlive == true &&
-          isPlatformAhead == true) {
+          isPlatformAhead == true && enemy.state != ENEMY_ATTACKING) {
+        enemy.state = ENEMY_WALKING;
         enemy.velocity.x = speed / 4;
         enemy.position.x = enemy.position.x + enemy.velocity.x * deltaTime;
+      }
+
+      if (enemy.hasDetectedPlayer == true && enemy.isAlive == true &&
+          isPlatformAhead == true &&
+          player.position.x > enemy.position.x - 80 &&
+          player.position.x < enemy.position.x + 80 &&
+          enemy.flooberAttackCooldown == 0 && enemy.state != ENEMY_ATTACKING) {
+        enemy.state = ENEMY_ATTACKING;
+        enemy.velocity.x = 0;
+        enemy.flooberAttackCooldown = enemy.flooberAttackCooldownDuration;
+      }
+
+      if (isPlatformAhead == false && enemy.hasDetectedPlayer == true &&
+          enemy.isAlive == true) {
+        enemy.state = ENEMY_IDLE;
       }
 
       if (CheckCollisionRecs(enemyCollider, playercollider) &&
@@ -643,6 +759,7 @@ int main(void) {
         if (CheckCollisionRecs(enemyCollider, playercollider) &&
             enemy.isAlive == true && knockbackCooldown == 0 &&
             enemy.direction == ENEMY_FACING_LEFT) {
+          player.knockbackDirection = KNOCKBACK_LEFT;
           knockbackTimer = 0.6;
           player.velocity.y = jump / 2;
           player.velocity.x = -speed;
@@ -652,6 +769,41 @@ int main(void) {
         if (CheckCollisionRecs(enemyCollider, playercollider) &&
             enemy.isAlive == true && knockbackCooldown == 0 &&
             enemy.direction == ENEMY_FACING_RIGHT) {
+          player.knockbackDirection = KNOCKBACK_RIGHT;
+          knockbackTimer = 0.6;
+          player.velocity.y = jump / 2;
+          player.velocity.x = speed;
+          knockbackCooldown = knockbackCooldownDuration;
+        }
+      }
+
+      if (CheckCollisionRecs(enemyAttackCollider, playercollider) &&
+          enemy.isAlive == true && damageCooldown == 0 &&
+          enemy.state == ENEMY_ATTACKING) {
+        player.health -= 25;
+        damageCooldown = damageCooldownDuration;
+
+        if (player.health <= 0) {
+          player.position = player.spawnPoint;
+          player.health = 100;
+        }
+
+        if (CheckCollisionRecs(enemyAttackCollider, playercollider) &&
+            enemy.isAlive == true && knockbackCooldown == 0 &&
+            enemy.direction == ENEMY_FACING_LEFT &&
+            enemy.state == ENEMY_ATTACKING) {
+          player.knockbackDirection = KNOCKBACK_LEFT;
+          knockbackTimer = 0.6;
+          player.velocity.y = jump / 2;
+          player.velocity.x = -speed;
+          knockbackCooldown = knockbackCooldownDuration;
+        }
+
+        if (CheckCollisionRecs(enemyAttackCollider, playercollider) &&
+            enemy.isAlive == true && knockbackCooldown == 0 &&
+            enemy.direction == ENEMY_FACING_RIGHT &&
+            enemy.state == ENEMY_ATTACKING) {
+          player.knockbackDirection = KNOCKBACK_RIGHT;
           knockbackTimer = 0.6;
           player.velocity.y = jump / 2;
           player.velocity.x = speed;
@@ -725,18 +877,6 @@ int main(void) {
                          {0, 0}, 0, WHITE);
     }
 
-    // for (Rectangle platform : platforms) {
-    // DrawRectangleRec(platform, DARKGRAY);
-    //}
-
-    // DrawRectangleV(
-    // player.position, player.size,
-    // BLUE);// Draws Chaeacter as rectangle. need V at the end as
-    //  we've put. also note the {50, 50}. Because we used one
-    //  the vector Player position for the position on the
-    //  screen, the characters size also needs to be one
-    //  argument. the position in as the vector PlayerPosition
-    //
     if (player.state != PLAYER_WALKING) {
       DrawTexturePro(playerTexture, {xCoordinateOfPlayerSpriteSheet, 0, 64, 50},
                      {player.position.x, player.position.y, 94, 80}, {0, 0}, 0,
@@ -759,9 +899,47 @@ int main(void) {
 
     for (Enemy &enemy : enemies) {
       if (enemy.isAlive == true) {
-        DrawTexturePro(
-            flooberTexture, {xCoordinateOfFlooberSpriteSheet, 0, 64, 64},
-            {enemy.position.x, enemy.position.y, 94, 94}, {0, 0}, 0, WHITE);
+
+        if (enemy.state == ENEMY_ATTACKING &&
+            enemy.direction == ENEMY_FACING_RIGHT && enemy.isAlive == true) {
+          DrawTexturePro(
+              flooberAttackingAnimationTextures,
+              {(float)enemy.EnemyAttackingframeIndex * 96, 0, 96, 64},
+              {enemy.position.x, enemy.position.y, 141, 94}, {0, 0}, 0, WHITE);
+        } else if (enemy.state == ENEMY_ATTACKING &&
+                   enemy.direction == ENEMY_FACING_LEFT &&
+                   enemy.isAlive == true) {
+          DrawTexturePro(
+              flooberAttackingAnimationTextures,
+              {(float)enemy.EnemyAttackingframeIndex * 96, 64, 96, 64},
+              {enemy.position.x - 50, enemy.position.y, 141, 94}, {0, 0}, 0,
+              WHITE);
+
+        }
+
+        else if (enemy.state == ENEMY_WALKING &&
+                 enemy.direction == ENEMY_FACING_RIGHT &&
+                 enemy.isAlive == true) {
+          DrawTexturePro(flooberWalkingAnimationTextures,
+                         {(float)enemy.EnemyWalkingframeIndex * 64, 0, 64, 64},
+                         {enemy.position.x, enemy.position.y, 94, 94}, {0, 0},
+                         0, WHITE);
+        }
+
+        else if (enemy.state == ENEMY_WALKING &&
+                 enemy.direction == ENEMY_FACING_LEFT &&
+                 enemy.isAlive == true) {
+          DrawTexturePro(flooberWalkingAnimationTextures,
+                         {(float)enemy.EnemyWalkingframeIndex * 64, 64, 64, 64},
+                         {enemy.position.x, enemy.position.y, 94, 94}, {0, 0},
+                         0, WHITE);
+        }
+
+        else {
+          DrawTexturePro(
+              flooberTexture, {xCoordinateOfFlooberSpriteSheet, 0, 64, 64},
+              {enemy.position.x, enemy.position.y, 94, 94}, {0, 0}, 0, WHITE);
+        }
       }
     }
 
@@ -780,6 +958,8 @@ int main(void) {
   UnloadTexture(playerTexture);
   UnloadTexture(flooberTexture);
   UnloadTexture(bretWalkingAnimationTextures);
+  UnloadTexture(flooberWalkingAnimationTextures);
+  UnloadTexture(flooberAttackingAnimationTextures);
 
   CloseWindow();
 
