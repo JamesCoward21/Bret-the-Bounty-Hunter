@@ -133,6 +133,10 @@ int main(void) {
       LoadTextureFromImage(flooberAttackingAnimationSprites);
   UnloadImage(flooberAttackingAnimationSprites);
 
+  Image playerHealthBar = LoadImage("assets/textures/player_healthbar.png");
+  Texture2D playerHealthBarTexture = LoadTextureFromImage(playerHealthBar);
+  UnloadImage(playerHealthBar);
+
   Player player;
   player.position = {80, 320};
   player.velocity = {0, 0};
@@ -844,8 +848,6 @@ int main(void) {
     DrawTexturePro(backgroundTexture, {0, 0, 800, 500},
                    {0, 0, screenWidth, screenHeight}, {0, 0}, 0, WHITE);
 
-    DrawText("Planet Flergon", 50, 30, 20, GRAY);
-
     BeginMode2D(camera);
 
     // Making textures fit platform size
@@ -949,6 +951,25 @@ int main(void) {
 
     EndMode2D();
 
+    DrawText("Planet Flergon", 30, 15, 15, WHITE);
+
+    if (player.health == 100) {
+      DrawTexturePro(playerHealthBarTexture, {0, 0, 133, 32},
+                     {625, 25, 133, 32}, {0, 0}, 0, WHITE);
+    } else if (player.health == 75) {
+      DrawTexturePro(playerHealthBarTexture, {0, 32, 133, 32},
+                     {625, 25, 133, 32}, {0, 0}, 0, WHITE);
+    } else if (player.health == 50) {
+      DrawTexturePro(playerHealthBarTexture, {0, 64, 133, 32},
+                     {625, 25, 133, 32}, {0, 0}, 0, WHITE);
+    } else if (player.health == 25) {
+      DrawTexturePro(playerHealthBarTexture, {0, 96, 133, 32},
+                     {625, 25, 133, 32}, {0, 0}, 0, WHITE);
+    } else if (player.health == 0) {
+      DrawTexturePro(playerHealthBarTexture, {0, 128, 133, 32},
+                     {625, 25, 133, 32}, {0, 0}, 0, WHITE);
+    }
+
     EndDrawing();
   }
   // De-Initialization
@@ -960,6 +981,7 @@ int main(void) {
   UnloadTexture(bretWalkingAnimationTextures);
   UnloadTexture(flooberWalkingAnimationTextures);
   UnloadTexture(flooberAttackingAnimationTextures);
+  UnloadTexture(playerHealthBarTexture);
 
   CloseWindow();
 
