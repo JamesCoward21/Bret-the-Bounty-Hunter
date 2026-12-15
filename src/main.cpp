@@ -27,6 +27,16 @@ enum EnemyDirection {
   ENEMY_FACING_LEFT,
 };
 
+enum FlerghoondState {
+  FLERGHOOND_IDLE,
+  FLERGHOOND_WALKING,
+};
+
+enum FlerghoondDirection {
+  FLERGHOOND_FACING_RIGHT,
+  FLERGHOOND_FACING_LEFT,
+};
+
 // Struct containing player variables
 struct Player {
   Vector2 position;
@@ -63,6 +73,21 @@ struct Enemy {
   float flooberAttackingAnimationTimer;
   float flooberAttackCooldown;
   float flooberAttackCooldownDuration;
+};
+
+struct Flerghoond {
+  Vector2 position;
+  Vector2 size;
+  Vector2 velocity;
+  int health;
+  bool isAlive;
+  FlerghoondState state;
+  FlerghoondDirection direction;
+  bool hasDetectedPlayer;
+  int flerghoondWalkingframeIndex;
+  float flerghoondWalkingAnimationTimer;
+  float flerghoondAttackCooldown;
+  float flerghoondAttackCooldownDuration;
 };
 
 // Program main entry point
@@ -136,6 +161,12 @@ int main(void) {
   Image playerHealthBar = LoadImage("assets/textures/player_healthbar.png");
   Texture2D playerHealthBarTexture = LoadTextureFromImage(playerHealthBar);
   UnloadImage(playerHealthBar);
+
+  Image flerghoondWalkingAnimationSprites =
+      LoadImage("assets/textures/flerghoond_walking_animation.png");
+  Texture2D flerghoondWalkingAnimationTextures =
+      LoadTextureFromImage(flerghoondWalkingAnimationSprites);
+  UnloadImage(flerghoondWalkingAnimationSprites);
 
   Player player;
   player.position = {80, 320};
@@ -216,6 +247,26 @@ int main(void) {
   float flooberAttackingAnimationFrameDuration = 0.25;
   float flooberAttackingAnimationTimer =
       flooberAttackingAnimationFrameDuration * EnemyAttackingframeIndex;
+
+  std::vector<Flerghoond> flerghoonds{{{275, 348},
+                                       {58, 32},
+                                       {0, 0},
+                                       50,
+                                       true,
+                                       FLERGHOOND_IDLE,
+                                       FLERGHOOND_FACING_LEFT,
+                                       false,
+                                       0,
+                                       0,
+                                       0,
+                                       0.4}};
+
+  int flerghoondWalkingframeIndex = 0;
+  float xCoordinateOfFlerghoondWalkingAnimationSpriteSheet =
+      flerghoondWalkingframeIndex * 58;
+  float flerghoondWalkingAnimationFrameDuration = 0.1;
+  float flerghoondWalkingAnimationTimer =
+      flerghoondWalkingAnimationFrameDuration * flerghoondWalkingframeIndex;
 
   std::vector<Bullet> bullets;
 
@@ -622,6 +673,23 @@ int main(void) {
           }
         }
       }
+      for (Flerghoond &flerghoond : flerghoonds) {
+
+        Rectangle flerghoondCollider = {flerghoond.position.x,
+                                        flerghoond.position.y,
+                                        flerghoond.size.x, flerghoond.size.y};
+        if (CheckCollisionRecs(bulletCollider, flerghoondCollider) &&
+            bullet.hasHit == false && flerghoond.isAlive == true) {
+          bullet.hasHit = true;
+          flerghoond.health -= 20;
+          flerghoond.hasDetectedPlayer = true;
+          flerghoond.state = FLERGHOOND_WALKING;
+
+          if (flerghoond.health <= 0 && flerghoond.isAlive == true) {
+            flerghoond.isAlive = false;
+          }
+        }
+      }
     }
 
     // lambda function to pass through std::remove_if()
@@ -816,6 +884,140 @@ int main(void) {
       }
     }
 
+    for (Flerghoond &flerghoond : flerghoonds) {
+
+      if (flerghoond.flerghoondAttackCooldown > 0) {
+        flerghoond.flerghoondAttackCooldown -= deltaTime;
+        if (flerghoond.flerghoondAttackCooldown < 0) {
+          flerghoond.flerghoondAttackCooldown = 0;
+        };
+      }
+
+      if (flerghoond.state == FLERGHOOND_WALKING) {
+        flerghoond.flerghoondWalkingAnimationTimer += deltaTime;
+
+        if (flerghoond.flerghoondWalkingAnimationTimer >=
+            flerghoondWalkingAnimationFrameDuration) {
+          flerghoond.flerghoondWalkingframeIndex += 1;
+          flerghoond.flerghoondWalkingAnimationTimer = 0;
+        }
+
+        if (flerghoond.flerghoondWalkingframeIndex >= 4) {
+          flerghoond.flerghoondWalkingframeIndex = 0;
+        }
+
+        xCoordinateOfFlerghoondWalkingAnimationSpriteSheet =
+            flerghoond.flerghoondWalkingframeIndex * 58;
+      }
+
+      Rectangle flerghoondCollider{flerghoond.position.x, flerghoond.position.y,
+                                   flerghoond.size.x, flerghoond.size.y};
+
+      Vector2 flerghoondedgeCheckPoint;
+
+      if (player.position.x < flerghoond.position.x) {
+        flerghoond.direction = FLERGHOOND_FACING_LEFT;
+        xCoordinateOfFlerghoondWalkingAnimationSpriteSheet =
+            flerghoond.flerghoondWalkingframeIndex * 58;
+      }
+
+      if (player.position.x > flerghoond.position.x) {
+        flerghoond.direction = FLERGHOOND_FACING_RIGHT;
+        xCoordinateOfFlerghoondWalkingAnimationSpriteSheet =
+            flerghoond.flerghoondWalkingframeIndex * 58;
+      }
+
+      if (player.position.x < flerghoond.position.x + 158 &&
+          player.position.x > flerghoond.position.x - 100 &&
+          flerghoond.hasDetectedPlayer == false) {
+        flerghoond.hasDetectedPlayer = true;
+        flerghoond.state = FLERGHOOND_WALKING;
+      }
+
+      if (flerghoond.direction == FLERGHOOND_FACING_RIGHT) {
+        flerghoondedgeCheckPoint = {
+            flerghoond.position.x + flerghoond.size.x + 30,
+            flerghoond.position.y + flerghoond.size.y + 35};
+      }
+      if (flerghoond.direction == FLERGHOOND_FACING_LEFT) {
+        flerghoondedgeCheckPoint = {flerghoond.position.x - 30,
+                                    flerghoond.position.y + flerghoond.size.y +
+                                        35};
+      }
+
+      bool isPlatformAhead = false;
+
+      for (Rectangle platform : platforms) {
+        if (CheckCollisionPointRec(flerghoondedgeCheckPoint, platform)) {
+          isPlatformAhead = true;
+        }
+      }
+
+      if (flerghoond.hasDetectedPlayer == true &&
+          flerghoond.direction == FLERGHOOND_FACING_LEFT &&
+          flerghoond.isAlive == true && isPlatformAhead == true) {
+        flerghoond.state = FLERGHOOND_WALKING;
+        flerghoond.velocity.x = -speed / 2;
+        flerghoond.position.x =
+            flerghoond.position.x + flerghoond.velocity.x * deltaTime;
+      }
+
+      if (flerghoond.hasDetectedPlayer == true &&
+          flerghoond.direction == FLERGHOOND_FACING_RIGHT &&
+          flerghoond.isAlive == true && isPlatformAhead == true) {
+        flerghoond.state = FLERGHOOND_WALKING;
+        flerghoond.velocity.x = speed / 2;
+        flerghoond.position.x =
+            flerghoond.position.x + flerghoond.velocity.x * deltaTime;
+      }
+
+      if (flerghoond.hasDetectedPlayer == true && flerghoond.isAlive == true &&
+          isPlatformAhead == true &&
+          player.position.x > flerghoond.position.x - 80 &&
+          player.position.x < flerghoond.position.x + 80 &&
+          flerghoond.flerghoondAttackCooldown == 0) {
+        flerghoond.velocity.x = 0;
+        flerghoond.flerghoondAttackCooldown =
+            flerghoond.flerghoondAttackCooldownDuration;
+      }
+
+      if (isPlatformAhead == false && flerghoond.hasDetectedPlayer == true &&
+          flerghoond.isAlive == true) {
+        flerghoond.state = FLERGHOOND_IDLE;
+      }
+
+      if (CheckCollisionRecs(flerghoondCollider, playercollider) &&
+          flerghoond.isAlive == true && damageCooldown == 0) {
+        player.health -= 25;
+        damageCooldown = damageCooldownDuration;
+
+        if (player.health <= 0) {
+          player.position = player.spawnPoint;
+          player.health = 100;
+        }
+
+        if (CheckCollisionRecs(flerghoondCollider, playercollider) &&
+            flerghoond.isAlive == true && knockbackCooldown == 0 &&
+            flerghoond.direction == FLERGHOOND_FACING_LEFT) {
+          player.knockbackDirection = KNOCKBACK_LEFT;
+          knockbackTimer = 0.6;
+          player.velocity.y = jump / 2;
+          player.velocity.x = -speed;
+          knockbackCooldown = knockbackCooldownDuration;
+        }
+
+        if (CheckCollisionRecs(flerghoondCollider, playercollider) &&
+            flerghoond.isAlive == true && knockbackCooldown == 0 &&
+            flerghoond.direction == FLERGHOOND_FACING_RIGHT) {
+          player.knockbackDirection = KNOCKBACK_RIGHT;
+          knockbackTimer = 0.6;
+          player.velocity.y = jump / 2;
+          player.velocity.x = speed;
+          knockbackCooldown = knockbackCooldownDuration;
+        }
+      }
+    }
+
     // falling Respawn Condition
     if (player.position.y + player.size.y > 4000) {
       player.position = player.spawnPoint;
@@ -945,6 +1147,49 @@ int main(void) {
       }
     }
 
+    for (Flerghoond &flerghoond : flerghoonds) {
+      if (flerghoond.isAlive == true) {
+
+        if (flerghoond.state == FLERGHOOND_WALKING &&
+            flerghoond.direction == FLERGHOOND_FACING_RIGHT &&
+            flerghoond.isAlive == true) {
+          DrawTexturePro(
+              flerghoondWalkingAnimationTextures,
+              {(float)flerghoond.flerghoondWalkingframeIndex * 58, 32, 58, 32},
+              {flerghoond.position.x, flerghoond.position.y, 88, 52}, {0, 0}, 0,
+              WHITE);
+        }
+
+        else if (flerghoond.state == FLERGHOOND_WALKING &&
+                 flerghoond.direction == FLERGHOOND_FACING_LEFT &&
+                 flerghoond.isAlive == true) {
+          DrawTexturePro(
+              flerghoondWalkingAnimationTextures,
+              {(float)flerghoond.flerghoondWalkingframeIndex * 58, 0, 58, 32},
+              {flerghoond.position.x, flerghoond.position.y, 88, 52}, {0, 0}, 0,
+              WHITE);
+        }
+
+        if (flerghoond.state != FLERGHOOND_WALKING &&
+            flerghoond.state == FLERGHOOND_IDLE &&
+            flerghoond.direction == FLERGHOOND_FACING_RIGHT &&
+            flerghoond.isAlive == true) {
+          DrawTexturePro(flerghoondWalkingAnimationTextures, {0, 32, 58, 32},
+                         {flerghoond.position.x, flerghoond.position.y, 88, 52},
+                         {0, 0}, 0, WHITE);
+        }
+
+        if (flerghoond.state != FLERGHOOND_WALKING &&
+            flerghoond.state == FLERGHOOND_IDLE &&
+            flerghoond.direction == FLERGHOOND_FACING_LEFT &&
+            flerghoond.isAlive == true) {
+          DrawTexturePro(flerghoondWalkingAnimationTextures, {0, 0, 58, 32},
+                         {flerghoond.position.x, flerghoond.position.y, 88, 52},
+                         {0, 0}, 0, WHITE);
+        }
+      }
+    }
+
     for (Bullet &bullet : bullets) {
       DrawRectangleV(bullet.position, bullet.size, BLUE);
     }
@@ -982,6 +1227,7 @@ int main(void) {
   UnloadTexture(flooberWalkingAnimationTextures);
   UnloadTexture(flooberAttackingAnimationTextures);
   UnloadTexture(playerHealthBarTexture);
+  UnloadTexture(flerghoondWalkingAnimationTextures);
 
   CloseWindow();
 
